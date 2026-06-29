@@ -1,9 +1,5 @@
 # 📞 AI Voice Receptionist
-### Never Miss a Business Call Again — AI Handles It 24/7
-
-<img width="1830" height="799" alt="image" src="https://github.com/user-attachments/assets/d6b10d6d-d03a-494f-a6f4-a8d16ce738b9" />
-<img width="1369" height="607" alt="image" src="https://github.com/user-attachments/assets/50a13ab4-f662-4187-ad56-e5aa56af0414" />
-<img width="1536" height="823" alt="image" src="https://github.com/user-attachments/assets/733e289f-2d62-44f7-b95c-1cc68338a0e5" />
+### Never Miss a Business Call Again — AI Handles It 24/
 
 
 ## 🎯 The Problem This Solves
