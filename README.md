@@ -1,3 +1,13 @@
+<img width="1830" height="799" alt="image" src="https://github.com/user-attachments/assets/f18f7b1f-d8ad-428b-b531-6bfadd4cdde8" />
+<img width="1536" height="823" alt="image" src="https://github.com/user-attachments/assets/bee512b5-25f0-4b46-a07e-4d1a4364f7ec" />
+<img width="1369" height="607" alt="image" src="https://github.com/user-attachments/assets/d7587c25-b2ef-4b0c-a9c9-87c4cc1bce6c" />
+
+
+
+
+
+
+
 # 📞 AI Voice Receptionist
 ### Never Miss a Business Call Again — AI Handles It 24/
 
