@@ -1,0 +1,215 @@
+{
+  "name": "AI Voice Receptionist — VAPI + Twilio + n8n",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vapi-call-ended",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-vapi",
+      "name": "Webhook — VAPI Call",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [140, 300],
+      "webhookId": "vapi-call-ended-hook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "call-check",
+              "leftValue": "={{ $json.body.call }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "validate-call",
+      "name": "Validate Call Data",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [360, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $('Webhook — VAPI Call').item.json.body;\n\nconst call = body.call || {};\nconst transcript = body.transcript || 'No transcript available';\nconst summary = body.summary || 'No summary available';\nconst appointment = body.appointment || null;\n\nreturn {\n  json: {\n    call_id: call.id || 'unknown',\n    caller_number: call.customer?.number || 'Unknown',\n    call_duration: call.duration || 0,\n    call_status: call.status || 'completed',\n    transcript: transcript,\n    summary: summary,\n    appointment_booked: appointment ? true : false,\n    appointment_time: appointment?.time || null,\n    appointment_name: appointment?.name || null,\n    call_resolved: body.resolved || false,\n    ended_at: new Date().toISOString()\n  }\n};"
+      },
+      "id": "format-summary",
+      "name": "Format Call Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [580, 200]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "from": "YOUR_TWILIO_NUMBER",
+        "to": "YOUR_OWNER_NUMBER",
+        "message": "=📞 New Call Summary\n\nCaller: {{ $json.caller_number }}\nDuration: {{ $json.call_duration }}s\nResolved: {{ $json.call_resolved ? 'Yes ✅' : 'No ❌' }}\nAppointment: {{ $json.appointment_booked ? $json.appointment_time : 'Not booked' }}\n\nSummary: {{ $json.summary }}\n\n{{ $json.call_resolved ? 'Call handled by AI ✅' : '⚠️ Follow up needed!' }}"
+      },
+      "id": "twilio-sms",
+      "name": "Twilio — SMS Owner Alert",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [800, 200],
+      "credentials": {
+        "twilioApi": {
+          "id": "twilio-creds",
+          "name": "Twilio Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Calls"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Call ID": "={{ $('Format Call Summary').item.json.call_id }}",
+            "Caller Number": "={{ $('Format Call Summary').item.json.caller_number }}",
+            "Duration (s)": "={{ $('Format Call Summary').item.json.call_duration }}",
+            "Resolved": "={{ $('Format Call Summary').item.json.call_resolved }}",
+            "Appointment Booked": "={{ $('Format Call Summary').item.json.appointment_booked }}",
+            "Appointment Time": "={{ $('Format Call Summary').item.json.appointment_time }}",
+            "Appointment Name": "={{ $('Format Call Summary').item.json.appointment_name }}",
+            "Summary": "={{ $('Format Call Summary').item.json.summary }}",
+            "Date": "={{ $('Format Call Summary').item.json.ended_at }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "sheets-log",
+      "name": "Google Sheets — Log Call",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [1020, 200],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "sheets-creds",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"status\": \"success\",\n  \"message\": \"Call summary processed successfully\"\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-200",
+      "name": "Respond — 200 OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1240, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"status\": \"error\",\n  \"code\": \"MISSING_CALL_DATA\",\n  \"message\": \"Call data is required\"\n}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "respond-400",
+      "name": "Respond — 400 Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [580, 420]
+    }
+  ],
+  "connections": {
+    "Webhook — VAPI Call": {
+      "main": [
+        [
+          {
+            "node": "Validate Call Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Call Data": {
+      "main": [
+        [
+          {
+            "node": "Format Call Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond — 400 Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Call Summary": {
+      "main": [
+        [
+          {
+            "node": "Twilio — SMS Owner Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Twilio — SMS Owner Alert": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets — Log Call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets — Log Call": {
+      "main": [
+        [
+          {
+            "node": "Respond — 200 OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "tags": ["portfolio", "voice-ai", "twilio", "vapi"]
+}
