@@ -1,234 +1,65 @@
-<img width="1830" height="799" alt="image" src="https://github.com/user-attachments/assets/f18f7b1f-d8ad-428b-b531-6bfadd4cdde8" />
-<img width="1536" height="823" alt="image" src="https://github.com/user-attachments/assets/bee512b5-25f0-4b46-a07e-4d1a4364f7ec" />
-<img width="1369" height="607" alt="image" src="https://github.com/user-attachments/assets/d7587c25-b2ef-4b0c-a9c9-87c4cc1bce6c" />
+# Voice receptionist • Post-call SMS and call log
 
+When a business misses a follow-up, the owner needs to know who called and what to do next. This n8n workflow formats a completed call event, sends the owner a Twilio SMS and records the call in Google Sheets.
 
+[Workflow JSON](./project5_voice_receptionist.json) · [Vapi prompt](./vapi-system-prompt.txt) · [Python voice backend example](https://github.com/i250036-creator/enterprise-voice-agent)
 
+## How the handoff works
 
+1. A POST arrives at the `vapi-call-ended` webhook. The validation node checks for a non-empty `call` object and routes invalid input to an HTTP 400 response.
+2. The formatter reads the caller, duration, summary, resolution and any supplied appointment details.
+3. Twilio sends an **SMS to the owner**. Unresolved calls include a follow-up reminder.
+4. Google Sheets appends a row to the `Calls` tab and the webhook returns HTTP 200 on success.
 
+The included prompt gives a voice assistant example dialogue and business information. The workflow handles events **after** the conversation. Appointment details come from the payload. Calendar scheduling and email delivery are separate integrations.
 
+<details>
+<summary>Project screenshots</summary>
 
-# 📞 AI Voice Receptionist
-### Never Miss a Business Call Again — AI Handles It 24/
+<img width="1830" height="799" alt="Voice receptionist project screenshot 1" src="https://github.com/user-attachments/assets/f18f7b1f-d8ad-428b-b531-6bfadd4cdde8" />
 
+<img width="1536" height="823" alt="Voice receptionist project screenshot 2" src="https://github.com/user-attachments/assets/bee512b5-25f0-4b46-a07e-4d1a4364f7ec" />
 
-## 🎯 The Problem This Solves
+<img width="1369" height="607" alt="Voice receptionist project screenshot 3" src="https://github.com/user-attachments/assets/d7587c25-b2ef-4b0c-a9c9-87c4cc1bce6c" />
 
-Small business owners miss **40-60% of inbound calls** during busy hours. Every missed call = a lost client.
+</details>
 
-This system deploys an AI voice receptionist that:
-- Picks up **every call instantly**, 24/7
-- Holds **natural conversations** — answers questions, quotes pricing, books appointments
-- Sends the **owner a full call summary** via email immediately after
-- **Logs every call** to Google Sheets for review
-- Requires **zero human involvement** for routine inquiries
+## Set up a test
 
----
+- Import [project5_voice_receptionist.json](./project5_voice_receptionist.json) into n8n. Keep it inactive until you have checked the destinations.
+- Connect Twilio and Google Sheets in the credential manager. Replace `YOUR_TWILIO_NUMBER`, `YOUR_OWNER_NUMBER` and `YOUR_GOOGLE_SHEET_ID`. Use a test recipient you control.
+- Create a sheet named `Calls` with the header row below.
 
-## 🏗️ System Architecture
-
-```
-📞 Incoming Call
-       ↓
-[VAPI Voice AI Agent]
-       ↓ Natural conversation via GPT-4o
-  ┌────────────────────────────┐
-  │  - Services & pricing info  │
-  │  - Business hours           │
-  │  - Appointment booking      │
-  │  - Takes messages           │
-  └────────────────────────────┘
-       ↓ Call ends
-[n8n Webhook Triggered]
-       ↓
-[Validate Call Data] ──→ [400 Error if invalid]
-       ↓
-[Format Call Summary — Code Node]
-       ↓
-  ┌────────────┬─────────────────┐
-  │            │                 │
-[Gmail]  [Google Sheets]   [Respond 200]
-  │            │
-Email to    Call log
- owner      appended
+```text
+Call ID,Caller Number,Duration (s),Resolved,Appointment Booked,Appointment Time,Appointment Name,Summary,Date
 ```
 
----
+- Review the [assistant prompt](./vapi-system-prompt.txt) and replace sample business details. Compare your provider's event structure to the example. Map nested reports into the expected top-level fields before validation.
+- Listen on the webhook's test URL and send the following JSON. A connected Twilio account can send a real SMS and incur charges.
 
-## ⚙️ Tech Stack
-
-| Tool | Role |
-|------|------|
-| **VAPI** | Voice AI agent — handles phone calls with natural speech |
-| **GPT-4o** | Brain of the voice agent — understands & responds intelligently |
-| **n8n** | Automation backbone — orchestrates everything post-call |
-| **Gmail** | Sends formatted call summary to business owner |
-| **Google Sheets** | Logs every call for reporting & review |
-| **Webhook** | Real-time trigger from VAPI → n8n on call end |
-
----
-
-## 🤖 VAPI Assistant Capabilities
-
-The AI receptionist can handle:
-
-| Caller Request | AI Response |
-|---------------|-------------|
-| "What services do you offer?" | Explains full service list |
-| "How much does it cost?" | Quotes pricing range |
-| "Are you open on Saturday?" | States business hours |
-| "I want to book an appointment" | Collects name, date, time |
-| Complex/out-of-scope question | "Let me have someone call you back" |
-
-**Voice Settings:**
-- Model: `GPT-4o` for highest quality responses
-- Speech: Natural, conversational tone
-- Response length: Under 2 sentences (keeps calls efficient)
-- Language: English
-
----
-
-## 📋 n8n Workflow — Node Breakdown
-
-### Node 1 — Webhook Trigger
-Receives `POST /vapi-call-ended` from VAPI server URL when any call ends. Response mode set to `Respond to Webhook Node`.
-
-### Node 2 — Validate Call Data (IF Node)
-Checks `call` object exists in payload. Routes to `400 Error` if missing, proceeds if valid.
-
-### Node 3 — Format Call Summary (Code Node)
-Parses VAPI's raw payload and structures clean data:
-- Caller number, duration, status
-- Full transcript & AI-generated summary
-- Appointment details (if booked)
-- Resolution status
-- Timestamp
-
-### Node 4 — Gmail Notification
-Sends formatted email to business owner immediately after call ends:
-```
-📞 NEW CALL SUMMARY
-━━━━━━━━━━━━━━━━━━━━━━━
-👤 Caller: +923001234567
-⏱️ Duration: 120 seconds
-✅ Resolved: Yes
-
-📅 APPOINTMENT
-━━━━━━━━━━━━━━━━━━━━━━━
-✅ Booked for: 2026-07-01 15:00
-
-📝 CALL SUMMARY
-━━━━━━━━━━━━━━━━━━━━━━━
-Caller interested in automation services.
-
-🤖 STATUS
-━━━━━━━━━━━━━━━━━━━━━━━
-✅ Call fully handled by AI
-```
-
-### Node 5 — Google Sheets Log
-Appends row to master call log sheet:
-
-| Call ID | Caller | Duration | Resolved | Appointment | Time | Summary | Date |
-|---------|--------|----------|----------|-------------|------|---------|------|
-| call_001 | +923xx | 120s | Yes | Yes | 3PM Mon | ... | 2026-07-01 |
-
-### Node 6 — Respond 200
-Returns success response to VAPI confirming webhook received.
-
----
-
-## 🧪 Testing
-
-### Option 1 — VAPI Browser Test (Recommended)
-1. VAPI Dashboard → AI Receptionist → **"Talk"** button
-2. Have a real conversation with the AI
-3. End the call
-4. Check Gmail for summary email
-5. Check Google Sheets for logged row
-
-### Option 2 — Postman / curl
-```bash
-curl -X POST https://your-n8n.com/webhook-test/vapi-call-ended \
-  -H "Content-Type: application/json" \
-  -d '{
-    "call": {
-      "id": "call_test_001",
-      "customer": { "number": "+923001234567" },
-      "duration": 120,
-      "status": "completed"
-    },
-    "transcript": "Caller asked about pricing. AI explained $500-$2000 range. Caller booked appointment for Monday 3PM.",
-    "summary": "Caller interested in automation services. Appointment booked for Monday 3PM.",
-    "appointment": {
-      "name": "Ahmed Khan",
-      "time": "2026-07-01 15:00"
-    },
-    "resolved": true
-  }'
-```
-
-**Expected Result:**
 ```json
-{ "status": "success", "message": "Call summary processed" }
+{
+  "call": {
+    "id": "call_demo_001",
+    "customer": { "number": "+12025550123" },
+    "duration": 74,
+    "status": "completed"
+  },
+  "summary": "Caller requested a callback about a quote.",
+  "resolved": false
+}
 ```
 
----
+## Acceptance checks
 
-## 🔐 Credentials Required
+| Test | Expected behaviour |
+| --- | --- |
+| Unresolved example above | The SMS requests follow-up. The sheet records the same call ID and duration. |
+| Add `"appointment": {"name":"Alex","time":"2027-01-04 15:00"}` | The supplied time appears in the alert and the row. This does not reserve a calendar slot. |
+| Send an empty object | The error branch responds with `MISSING_CALL_DATA` before the SMS step. |
 
-| Service | How to Get |
-|---------|-----------|
-| VAPI API Key | [vapi.ai](https://vapi.ai) — Free account, 10 credits included |
-| Gmail OAuth2 | Google Cloud Console → OAuth credentials |
-| Google Sheets OAuth2 | Same Google Cloud project |
-
----
-
-## 🚀 Setup Instructions
-
-1. **Clone repo** → import `workflow.json` into n8n
-2. Create VAPI account → build Assistant with provided system prompt
-3. Set **Server URL** in VAPI → paste n8n webhook URL
-4. Connect **Gmail OAuth2** in n8n credential manager
-5. Create **Google Sheet** with headers → connect in Node 5
-6. **Activate** workflow in n8n
-7. Test via VAPI **"Talk"** button
+The export sends the SMS first. If the sheet write fails, replaying the event can send a second alert. Add duplicate handling keyed by call ID before using automatic retries. Keep real transcripts and credentials out of public examples.
 
 ---
 
-## 📊 What This Demonstrates
-
-- ✅ Voice AI integration (VAPI + GPT-4o) in production workflow
-- ✅ Real-time webhook orchestration with n8n
-- ✅ Multi-service pipeline (Voice → Email → Sheets)
-- ✅ Input validation & error handling
-- ✅ Structured data parsing from AI responses
-- ✅ Real business problem solved end-to-end
-
----
-
-## 📁 Repository Structure
-
-```
-├── workflow.json                  # n8n workflow — import this
-├── vapi-system-prompt.txt         # VAPI assistant system prompt
-├── README.md                      # You are here
-└── assets/
-    ├── workflow-screenshot.png    # n8n workflow visual
-    └── email-sample.png           # Sample owner notification
-```
-
----
-
-## 👨‍💻 Built By
-
-**Abdullah** — AI Automation Specialist
-BS Artificial Intelligence — FAST NUCES Islamabad
-Stack: n8n · VAPI · GPT-4o · LangGraph · RAG · Python
-
-🔗 [Upwork Profile](#) · [LinkedIn](#) · [Portfolio](#)
-
----
-
-> 💡 **Portfolio Note:** Part of a 10-15 project AI automation portfolio. Each project solves a real business problem using modern AI + automation tools.
+**[Abdullah Feroz](https://github.com/i250036-creator)** · [Portfolio](https://abdullah-feroz.netlify.app/) · [LinkedIn](https://www.linkedin.com/in/abdullah-feroz-465126379/) · [Upwork](https://www.upwork.com/freelancers/~010e9b5a2a2f1e47c8)
